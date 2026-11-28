@@ -7,6 +7,7 @@ from datetime import datetime
 from itertools import chain
 
 import aiohttp
+import discoin.errors as discoin_errors
 import discord
 import psutil
 import repoze.timeago
@@ -867,8 +868,8 @@ async def exchange(ctx, amount, currency, **details):
     player.money -= amount
     player.save()
 
-    receipt = discoin.receipt_url(transaction["id"])
-    destination = discoin.destination_currency_code(transaction)
+    receipt = discoin.receipt_url(transaction.id)
+    destination = transaction.currency_to.abbreviation
 
     exchange_embed = discord.Embed(title=emojis.DISCOIN + " Exchange complete!", type="rich", color=gconf.DUE_COLOUR)
     exchange_embed.add_field(
@@ -876,18 +877,18 @@ async def exchange(ctx, amount, currency, **details):
         value=util.format_number(amount, money=True, full_precision=True),
     )
     exchange_embed.add_field(
-        name="Result amount (%s):" % destination, value="$" + util.format_number_precise(transaction["payout"])
+        name="Result amount (%s):" % destination, value="$" + util.format_number_precise(transaction.payout)
     )
     exchange_embed.add_field(name="Receipt:", value=receipt, inline=False)
     exchange_embed.set_footer(text="Keep the receipt for if something goes wrong!")
 
     await util.reply(ctx, embed=exchange_embed)
 
-    payout = float(transaction["payout"])
+    payout = transaction.payout
 
     logs_embed = discord.Embed(
         title="Discion Transaction",
-        description="Receipt ID: [%s](%s)" % (transaction["id"], receipt),
+        description="Receipt ID: [%s](%s)" % (transaction.id, receipt),
         type="rich",
         colour=gconf.DUE_COLOUR,
     )
@@ -902,20 +903,15 @@ async def exchange(ctx, amount, currency, **details):
 async def _make_discoin_transaction(ctx, player, amount, currency):
     try:
         return await discoin.make_transaction(player.id, amount, currency)
-    except discoin.DiscoinError as discoin_error:
-        raise util.BattleBananaException(ctx.channel, _discoin_error_message(discoin_error)) from discoin_error
-    except discoin.CurrencyNotListedError as listing_error:
-        raise util.BattleBananaException(ctx.channel, str(listing_error)) from listing_error
-    except (aiohttp.ClientError, asyncio.TimeoutError) as connection_error:
+    except discoin_errors.InternalServerError as server_error:
+        raise util.BattleBananaException(
+            ctx.channel, f"Something went wrong at Discoin! {server_error}"
+        ) from server_error
+    except discoin_errors.BadRequest as request_error:
+        raise util.BattleBananaException(ctx.channel, str(request_error)) from request_error
+    except (discoin_errors.WebTimeoutError, aiohttp.ClientError) as connection_error:
         util.logger.error("Discoin exchange failed %s", connection_error)
         raise util.BattleBananaException(ctx.channel, "Something went wrong at Discoin!") from connection_error
-
-
-def _discoin_error_message(discoin_error):
-    if discoin_error.is_server_error():
-        return "Something went wrong at Discoin! %s: %s" % (discoin_error.status, discoin_error.message)
-
-    return discoin_error.message
 
 
 @commands.command(args_pattern="S?", permission=Permission.BANANA_ADMIN, hidden=True)
