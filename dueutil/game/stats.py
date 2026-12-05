@@ -30,16 +30,16 @@ class Stat(Enum):
     COMMANDS_USED = "commandsused"
 
 
-def increment_stat(dueutil_stat: Stat, increment=1, **details):
+def increment_stat(dueutil_stat: Stat, increment: float = 1, **details):
     with localcontext(create_decimal128_context()) as ctx:
-        increment = Decimal128(ctx.create_decimal(increment))
+        decimal_increment = Decimal128(ctx.create_decimal(increment))
 
-    inc_update_statement = {"count": increment}
+    inc_update_statement = {"count": decimal_increment}
     if details.get("source"):
         current_time = datetime.now().strftime("%Y-%m")
         path = f"details.{current_time}.{details["source"]}"
 
-        inc_update_statement[path] = increment
+        inc_update_statement[path] = decimal_increment
 
     dbconn.conn()["stats"].update_one({"stat": dueutil_stat.value}, {"$inc": inc_update_statement}, upsert=True)
 

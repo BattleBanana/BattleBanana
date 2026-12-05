@@ -2,6 +2,7 @@ import asyncio
 import collections
 import io
 import json
+from collections.abc import Callable
 
 import aiohttp
 import discord
@@ -36,6 +37,7 @@ GLITTER_STYLE = {
 GLITTER_TEXT_MAX_LENGTH = 40
 GLITTER_ERROR_BODY_PREVIEW_LENGTH = 200
 GIF_MAGIC_BYTES = b"GIF8"
+PAGINATOR_PAGE_SIZE = 12
 
 
 class GlitterTextError(Exception):
@@ -245,13 +247,13 @@ class Ring(list):
 #### End - MacDue's wacky data classes
 
 
-def paginator(item_add):
+def paginator(item_add) -> Callable[..., discord.Embed]:
     """
     Very simple paginator for embeds
     """
 
     def page_getter(item_list, page, title, **extras):
-        page_size = 12
+        page_size = PAGINATOR_PAGE_SIZE
         page_embed = discord.Embed(
             title=title + (" : Page " + str(page + 1) if page > 0 else ""), type="rich", color=gconf.DUE_COLOUR
         )

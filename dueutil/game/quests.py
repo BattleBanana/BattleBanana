@@ -193,6 +193,10 @@ class ActiveQuest(Player, util.SlotPickleMixin):
         quester.save()
         return active_quest
 
+    async def set_level(self, level: int):
+        self.level = level
+        await self._calculate_stats()
+
     async def _calculate_stats(self):
         base_attack, base_strg, base_accy, base_hp = tuple(base_value / 1.7 for base_value in self.info.base_values())
         self.attack = self.accy = self.strg = 1

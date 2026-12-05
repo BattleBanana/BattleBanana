@@ -3,6 +3,8 @@
 import json
 import math
 import random
+import time
+import weakref
 from collections import defaultdict
 from copy import copy
 from decimal import localcontext
@@ -22,6 +24,7 @@ from dueutil.permissions import Permission
 from dueutil.util import SlotPickleMixin
 
 STAT_GAIN_FORMAT = emojis.ATK + ": +%.2f " + emojis.STRG + ": +%.2f " + emojis.ACCY + ": +%.2f"
+PLAYER_KEEP_ALIVE_SECONDS = 5
 
 
 class FakeMember:
@@ -82,9 +85,16 @@ class Player(BattleBananaObject, SlotPickleMixin):
         "last_played",
     ]
 
+    money: int | float
+    quest_spawn_build_up: int | float
+    quest_day_start: int | float
+
     # I expect new types of quests/weapons to be subclasses.
 
     DEFAULT_FACTORIES = {"equipped": lambda: "default", "inventory": lambda: ["default"]}
+
+    # Not a slot, so it is neither stored nor transferred: it counts the saves of this object in memory.
+    save_count = 0
 
     def __init__(self, *args, **kwargs):
         if len(args) > 0 and isinstance(args[0], (discord.Member, FakeMember)):
@@ -93,6 +103,20 @@ class Player(BattleBananaObject, SlotPickleMixin):
             super().__init__("NO_ID", "BattleBanana Player", **kwargs)
 
         self.reset()
+
+    def save(self):
+        if self.no_save:
+            return
+
+        dbconn.update_player(self)
+        self.save_count += 1
+
+        if _live_players.get(self.id) is self:
+            _keep_alive(self)
+
+    def state_marker(self) -> tuple[int, str]:
+        """Two equal markers mean the player was neither saved nor changed between them."""
+        return self.save_count, repr(self.to_mongo())
 
     def prestige(self):
         ##### STATS #####
@@ -139,7 +163,7 @@ class Player(BattleBananaObject, SlotPickleMixin):
 
         self.save()
 
-    def reset(self, discord_user: discord.User = None):
+    def reset(self, discord_user: discord.User | discord.Member | None = None):
         ### New rule: The default of all new items MUST have the id default now.
 
         if discord_user is not None:
@@ -194,7 +218,7 @@ class Player(BattleBananaObject, SlotPickleMixin):
         self.team_invites = []
 
         ##### Dumb misc stats (easy to add & remove)
-        self.misc_stats = defaultdict(
+        self.misc_stats: defaultdict[str, float] = defaultdict(
             int,
             emojis_given=0,
             emojis=0,
@@ -484,11 +508,65 @@ class Player(BattleBananaObject, SlotPickleMixin):
                 continue
 
 
+_live_players: weakref.WeakValueDictionary[int, Player] = weakref.WeakValueDictionary()
+_recently_used_players: dict[int, tuple[Player, float]] = {}
+
+
 def find_player(user_id: int) -> Player | None:
+    """Returns the one shared object of a player: every caller gets the same object while it is in use."""
     if user_id is None or not isinstance(user_id, int) or user_id > 2**63 - 1 or user_id < 0:
         return None
 
-    return load_player(user_id)
+    _release_expired_players()
+
+    player = _live_players.get(user_id)
+    if player is None:
+        player = load_player(user_id)
+
+    if player is not None:
+        _share(player)
+
+    return player
+
+
+class PlayerAlreadyExists(Exception):
+    """Raised when an account is created for a user who already has one"""
+
+
+def create_player(member: discord.Member | FakeMember) -> Player:
+    if find_player(member.id) is not None:
+        raise PlayerAlreadyExists(f"Player {member.id} already exists")
+
+    # The constructor saves, and a save only updates an account that is already stored.
+    player = Player(member, no_save=True)
+    player.no_save = False
+    dbconn.insert_player(player)
+    _share(player)
+
+    return player
+
+
+def delete_player(player: Player):
+    dbconn.delete_player(player)
+    _live_players.pop(player.id, None)
+    _recently_used_players.pop(player.id, None)
+
+
+def _share(player: Player):
+    _live_players[player.id] = player
+    _keep_alive(player)
+
+
+def _keep_alive(player: Player):
+    _recently_used_players[player.id] = (player, time.monotonic() + PLAYER_KEEP_ALIVE_SECONDS)
+
+
+def _release_expired_players():
+    now = time.monotonic()
+
+    expired_ids = [player_id for player_id, (_, expires_at) in _recently_used_players.items() if expires_at <= now]
+    for player_id in expired_ids:
+        del _recently_used_players[player_id]
 
 
 REFERENCE_PLAYER = Player(no_save=True)
@@ -537,7 +615,7 @@ async def handle_client(reader, writer):
         player_id = int(request["id"])
         player = find_player(player_id)
         if player is None:  # no account on BattleBanana
-            player = Player(FakeMember(player_id))
+            player = create_player(FakeMember(player_id))
     except json.decoder.JSONDecodeError as json_error:
         player = None
         error_found = json_error

@@ -152,6 +152,9 @@ class _Backgrounds(dict):
         super().__init__()
         self._load_backgrounds()
 
+    def reload(self):
+        self._load_backgrounds()
+
     def _load_backgrounds(self):
         self.clear()
         with open(self.BASE_PATH + "stockbackgrounds.json", encoding="utf-8") as stock_backgrounds_file:

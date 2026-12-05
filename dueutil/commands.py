@@ -4,7 +4,7 @@ BattleBanana random command system.
 
 import asyncio
 import time
-from functools import wraps
+from functools import partial, wraps
 
 import discord
 from discord import ui
@@ -198,12 +198,46 @@ def ratelimit(**command_info):
                     error = error.replace("[COOLDOWN]", time_to_wait)
                 await util.reply(ctx, error)
             else:
-                player.command_rate_limits[command_name] = now
-                await command_func(ctx, *args, **details)
+                details["cooldown_name"] = command_name
+                await _run_stamped(player, command_name, partial(command_func, ctx, *args, **details))
 
         return wrapped_command
 
     return wrap
+
+
+async def _run_stamped(player, cooldown_name, run_command):
+    previous_stamp = player.command_rate_limits.get(cooldown_name)
+    player.command_rate_limits[cooldown_name] = int(time.time())
+    state_at_stamp = player.state_marker()
+    try:
+        await run_command()
+    except Exception:
+        # A save or change since the stamp may be work the command already did: its cooldown stays used.
+        if player.state_marker() == state_at_stamp:
+            _restore_cooldown(player, cooldown_name, previous_stamp)
+
+        raise
+
+
+def release_cooldown(player, cooldown_name):
+    """
+    Removes the stamp of a command that gave up.
+
+    The player is saved without it, because a save made since the stamp may already have stored it.
+    """
+    # A reset or prestige during the command has already cleared the stamps.
+    player.command_rate_limits.pop(cooldown_name, None)
+    player.save()
+
+
+def _restore_cooldown(player, cooldown_name, previous_stamp):
+    if previous_stamp is None:
+        del player.command_rate_limits[cooldown_name]
+
+        return
+
+    player.command_rate_limits[cooldown_name] = previous_stamp
 
 
 class ConfirmInteraction(ui.View):

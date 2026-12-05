@@ -23,6 +23,7 @@ import numpy as np
 from bson.decimal128 import Decimal128
 from colour import Color
 from discord import Message
+from discord.ext import commands
 from matplotlib.ticker import FuncFormatter
 from PIL import Image, ImageDraw, ImageFont
 from PIL.Image import Resampling
@@ -263,7 +264,7 @@ def image_to_discord_file(image: Image.Image, filename: str):
         return discord.File(fp=image_binary, filename=filename)
 
 
-async def send_image(ctx: Message, image: Image.Image, send_type: Literal["s", "r"], **kwargs):
+async def send_image(ctx: Message | commands.Context, image: Image.Image, send_type: Literal["s", "r"], **kwargs):
     stats.increment_stat(stats.Stat.IMAGES_SERVED)
 
     discord_file = image_to_discord_file(image, kwargs.pop("file_name", "image"))
@@ -273,7 +274,7 @@ async def send_image(ctx: Message, image: Image.Image, send_type: Literal["s", "
         await util.reply(ctx, file=discord_file, **kwargs)
 
 
-async def level_up_screen(ctx: Message, player: Player, cash: int):
+async def level_up_screen(ctx: Message | commands.Context, player: Player, cash: int):
     image = level_up_template.copy()
     level = math.trunc(player.level)
     paste_if_loaded(image, await resize_avatar(player, ctx.channel.guild, 54, 54), (10, 10))
@@ -289,7 +290,7 @@ async def level_up_screen(ctx: Message, player: Player, cash: int):
     )
 
 
-async def new_quest(ctx: Message, quest: ActiveQuest, player: Player):
+async def new_quest(ctx: Message | commands.Context, quest: ActiveQuest, player: Player):
     image = new_quest_template.copy()
     paste_if_loaded(image, await resize_avatar(quest, ctx.channel.guild, 54, 54), (10, 10))
     draw = ImageDraw.Draw(image)
@@ -328,7 +329,7 @@ async def new_quest(ctx: Message, quest: ActiveQuest, player: Player):
     return image
 
 
-async def new_quest_screen(ctx: Message, quest: ActiveQuest, player: Player):
+async def new_quest_screen(ctx: Message | commands.Context, quest: ActiveQuest, player: Player):
     image = await new_quest(ctx, quest, player)
 
     await send_image(
@@ -340,7 +341,17 @@ async def new_quest_screen(ctx: Message, quest: ActiveQuest, player: Player):
     )
 
 
-async def awards_screen(ctx: Message, player: Player, page: int, **kwargs):
+async def awards_screen(ctx: Message | commands.Context, player: Player, page: int, **kwargs):
+    await send_image(
+        ctx,
+        awards_image(ctx, player, page, **kwargs),
+        "r",
+        file_name="awards_list.png",
+        content=":trophy: **" + player.get_name_possession_clean() + "** Awards!",
+    )
+
+
+def awards_image(ctx: Message | commands.Context, player: Player, page: int, **kwargs):
     for_player = kwargs.get("is_player_sender", False)
     image = awards_screen_template.copy()
 
@@ -395,16 +406,21 @@ async def awards_screen(ctx: Message, player: Player, page: int, **kwargs):
 
     width = draw.textlength(text=msg, font=font_small)
     draw.text(((256 - width) / 2, 42 + 44 * count), msg, "white", font=font_small)
+
+    return image
+
+
+async def quests_screen(ctx: Message | commands.Context, player: Player, page: int):
     await send_image(
         ctx,
-        image,
+        await quests_image(ctx, player, page),
         "r",
-        file_name="awards_list.png",
-        content=":trophy: **" + player.get_name_possession_clean() + "** Awards!",
+        file_name="myquests.png",
+        content=emojis.QUEST + " **" + player.get_name_possession_clean() + "** Quests!",
     )
 
 
-async def quests_screen(ctx: Message, player: Player, page: int):
+async def quests_image(ctx: Message | commands.Context, player: Player, page: int):
     image = awards_screen_template.copy()
     draw = ImageDraw.Draw(image)
     suffix = " Quests"
@@ -494,16 +510,11 @@ async def quests_screen(ctx: Message, player: Player, page: int):
         msg = "You don't have any quests!"
     width = draw.textlength(text=msg, font=font_small)
     draw.text(((256 - width) / 2, 42 + 44 * count), msg, "white", font=font_small)
-    await send_image(
-        ctx,
-        image,
-        "r",
-        file_name="myquests.png",
-        content=emojis.QUEST + " **" + player.get_name_possession_clean() + "** Quests!",
-    )
+
+    return image
 
 
-async def stats_screen(ctx: Message, player: Player):
+async def stats_screen(ctx: Message | commands.Context, player: Player):
     theme = player.theme
 
     if "fontColour" in theme:
@@ -639,7 +650,7 @@ async def stats_screen(ctx: Message, player: Player):
     )
 
 
-async def quest_screen(ctx: Message, quest: ActiveQuest):
+async def quest_screen(ctx: Message | commands.Context, quest: ActiveQuest):
     image = quest_info_template.copy()
 
     paste_if_loaded(image, await resize_avatar(quest, None, 72, 72), (9, 12))
@@ -690,7 +701,7 @@ async def quest_screen(ctx: Message, quest: ActiveQuest):
     )
 
 
-async def battle_screen(ctx: Message, player_one: Player, player_two: Player):
+async def battle_screen(ctx: Message | commands.Context, player_one: Player, player_two: Player):
     image = battle_screen_template.copy()
     width, height = image.size
 
@@ -738,7 +749,7 @@ def paste_weapon_icon(image: Image.Image, icon: Image.Image, position: tuple[int
     image.paste(icon, position, mask)
 
 
-async def googly_eyes(ctx: Message, eye_descriptor: str = ""):
+async def googly_eyes(ctx: Message | commands.Context, eye_descriptor: str = ""):
     """
     Googly eye generator.
     """
@@ -923,7 +934,7 @@ def format_compact(value: float) -> str:
     return f"{value:,.0f}"
 
 
-async def draw_graph(ctx: Message, which):
+async def draw_graph(ctx: Message | commands.Context, which):
     months, net_by_source = _load_monthly_net_by_source(which)
     title = GRAPH_TAXED_ONLY_TITLE if which == GRAPH_TAXED_ONLY else GRAPH_TITLE
 

@@ -6,8 +6,6 @@ import time
 from datetime import datetime
 from itertools import chain
 
-import aiohttp
-import discoin.errors as discoin_errors
 import discord
 import psutil
 import repoze.timeago
@@ -23,7 +21,6 @@ from dueutil.game import players, stats
 from dueutil.game.configs import dueserverconfig
 from dueutil.game.stats import Stat
 from dueutil.permissions import Permission
-from dueutil.tasks import discoin
 
 _DISCORD_EMBED_DESCRIPTION_LIMIT = 4096
 
@@ -813,105 +810,19 @@ async def currencies(ctx, **_):
     """
     [CMD_KEY]currencies
 
-    Display every currencies currently available on Discoin
+    Moved to /currencies
     """
-    embed = discord.Embed(title=emojis.DISCOIN + " Current currencies!", type="rich", color=gconf.DUE_COLOUR)
-
-    for currency in discoin.currencies:
-        embed.add_field(name=currency.abbreviation, value=currency.name)
-
-    if len(embed.fields) == 0:
-        embed.add_field(name="An error occured!", value="There was an error retrieving Discoin's currencies.")
-
-    embed.set_footer(text=f"Visit {discoin.DISCOIN_SITE} for exchange rate.")
-
-    await util.reply(ctx, embed=embed)
+    await util.reply(ctx, "This command moved! Use `/currencies` instead.")
 
 
-@commands.command(args_pattern="CS", aliases=["convert"], hidden=True)
-async def exchange(ctx, amount, currency, **details):
+@commands.command(args_pattern="S*", aliases=["convert"], hidden=True)
+async def exchange(ctx, *_, **__):
     """
-    [CMD_KEY]exchange (amount) (currency)
+    [CMD_KEY]exchange
 
-    Exchange your BBT (BattleBanana Tokens) for other bot currencies!
-    For more information go to: https://discoin.dev
-
-    Note: Exchanges can take a few minutes to process!
+    Moved to /exchange
     """
-
-    player = details["author"]
-    currency = currency.upper()
-
-    if currency == discoin.CURRENCY_CODE:
-        raise util.BattleBananaException(
-            ctx.channel, "There is no reason to exchange %s for %s!" % (discoin.CURRENCY_CODE, discoin.CURRENCY_CODE)
-        )
-    if currency not in discoin.codes:
-        raise util.BattleBananaException(
-            ctx.channel,
-            "Not a valid currency! Use `%scurrencies` to know which currency is available." % details["cmd_key"],
-        )
-
-    amount = int(amount)
-    if player.money - amount < 0:
-        await util.reply(
-            ctx,
-            "You do not have **%s**!\n" % util.format_number(amount, full_precision=True, money=True)
-            + "The maximum you can exchange is **%s**"
-            % util.format_number(player.money, full_precision=True, money=True),
-        )
-        return
-
-    transaction = await _make_discoin_transaction(ctx, player, amount, currency)
-
-    await awards.give_award(ctx.channel, player, "Discoin")
-    player.money -= amount
-    player.save()
-
-    receipt = discoin.receipt_url(transaction.id)
-    destination = transaction.currency_to.abbreviation
-
-    exchange_embed = discord.Embed(title=emojis.DISCOIN + " Exchange complete!", type="rich", color=gconf.DUE_COLOUR)
-    exchange_embed.add_field(
-        name=f"Exchange amount ({discoin.CURRENCY_CODE}):",
-        value=util.format_number(amount, money=True, full_precision=True),
-    )
-    exchange_embed.add_field(
-        name="Result amount (%s):" % destination, value="$" + util.format_number_precise(transaction.payout)
-    )
-    exchange_embed.add_field(name="Receipt:", value=receipt, inline=False)
-    exchange_embed.set_footer(text="Keep the receipt for if something goes wrong!")
-
-    await util.reply(ctx, embed=exchange_embed)
-
-    payout = transaction.payout
-
-    logs_embed = discord.Embed(
-        title="Discion Transaction",
-        description="Receipt ID: [%s](%s)" % (transaction.id, receipt),
-        type="rich",
-        colour=gconf.DUE_COLOUR,
-    )
-    logs_embed.add_field(name="User:", value=f"{player.user_id}")
-    logs_embed.add_field(
-        name="Exchange", value="%s %s => %.2f %s" % (amount, discoin.CURRENCY_CODE, payout, destination), inline=False
-    )
-
-    await util.say(gconf.discoin_channel, embed=logs_embed)
-
-
-async def _make_discoin_transaction(ctx, player, amount, currency):
-    try:
-        return await discoin.make_transaction(player.id, amount, currency)
-    except discoin_errors.InternalServerError as server_error:
-        raise util.BattleBananaException(
-            ctx.channel, f"Something went wrong at Discoin! {server_error}"
-        ) from server_error
-    except discoin_errors.BadRequest as request_error:
-        raise util.BattleBananaException(ctx.channel, str(request_error)) from request_error
-    except (discoin_errors.WebTimeoutError, aiohttp.ClientError) as connection_error:
-        util.logger.error("Discoin exchange failed %s", connection_error)
-        raise util.BattleBananaException(ctx.channel, "Something went wrong at Discoin!") from connection_error
+    await util.reply(ctx, "This command moved! Use `/exchange` instead.")
 
 
 @commands.command(args_pattern="S?", permission=Permission.BANANA_ADMIN, hidden=True)

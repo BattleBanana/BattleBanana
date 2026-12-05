@@ -1,6 +1,8 @@
-from discord import Message
+from datetime import datetime
 
-_records: dict[int, list[Message]] = {}
+from discord import Interaction, Message
+
+_records: dict[int, list[Message | Interaction]] = {}
 
 _ratelimited_users = {}
 
@@ -16,24 +18,16 @@ def record_message(message: Message):
 
     Returns True if the user has been ratelimited
     """
-    user_id = message.author.id
+    return _record(message.author.id, message)
 
-    if user_id not in _records:
-        _records[user_id] = []
 
-    _records[user_id] = [
-        msg
-        for msg in _records[user_id]
-        if (message.created_at - msg.created_at).total_seconds() <= MESSAGE_WINDOW_SECONDS
-    ]
-    _records[user_id].append(message)
+def record_interaction(interaction: Interaction):
+    """
+    Record an interaction for banana guard monitoring.
 
-    if len(_records[user_id]) >= NUMBER_OF_MESSAGES:
-        _ratelimited_users[user_id] = message.created_at.timestamp() + RATELIMIT_SECONDS
-        del _records[user_id]
-        return True
-
-    return False
+    Returns True if the user has been ratelimited
+    """
+    return _record(interaction.user.id, interaction)
 
 
 def is_ratelimited(message: Message) -> bool:
@@ -42,10 +36,39 @@ def is_ratelimited(message: Message) -> bool:
 
     A user is ratelimited if they have triggered banana guard recently.
     """
-    user_id = message.author.id
+    return _is_ratelimited(message.author.id, message.created_at)
 
+
+def is_interaction_ratelimited(interaction: Interaction) -> bool:
+    """
+    Check if the user of an interaction is currently ratelimited by banana guard.
+    """
+    return _is_ratelimited(interaction.user.id, interaction.created_at)
+
+
+def _record(user_id: int, event: Message | Interaction):
+    if user_id not in _records:
+        _records[user_id] = []
+
+    _records[user_id] = [
+        recorded
+        for recorded in _records[user_id]
+        if (event.created_at - recorded.created_at).total_seconds() <= MESSAGE_WINDOW_SECONDS
+    ]
+    _records[user_id].append(event)
+
+    if len(_records[user_id]) >= NUMBER_OF_MESSAGES:
+        _ratelimited_users[user_id] = event.created_at.timestamp() + RATELIMIT_SECONDS
+        del _records[user_id]
+
+        return True
+
+    return False
+
+
+def _is_ratelimited(user_id: int, checked_at: datetime) -> bool:
     if user_id in _ratelimited_users:
-        if message.created_at.timestamp() < _ratelimited_users[user_id]:
+        if checked_at.timestamp() < _ratelimited_users[user_id]:
             return True
         else:
             del _ratelimited_users[user_id]

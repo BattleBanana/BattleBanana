@@ -9,6 +9,7 @@ db = None
 config = {}
 ASCENDING = pymongo.ASCENDING
 DESCENDING = pymongo.DESCENDING
+DISCOIN_DEDUCTIONS = "DiscoinDeductions"
 
 
 def conn():
@@ -54,8 +55,36 @@ def delete_objects(object_class, id_pattern):
     return conn()[object_class.__name__].delete_many({"_id": {"$regex": id_pattern}})
 
 
+class PlayerNotStored(Exception):
+    """Raised when a player without a stored account is saved"""
+
+
+def insert_player(player):
+    conn()["Player"].insert_one({"_id": player.id, **player.to_mongo()})
+
+
+def update_player(player):
+    result = conn()["Player"].update_one({"_id": player.id}, {"$set": player.to_mongo()})
+    if result.matched_count == 0:
+        raise PlayerNotStored(f"Player {player.id} has no stored account")
+
+
 def delete_player(player):
     conn()["Player"].delete_one({"_id": player.id})
+
+
+def record_discoin_deduction(transaction_id: str, player_id: int, amount: int):
+    conn()[DISCOIN_DEDUCTIONS].insert_one({"_id": transaction_id, "player_id": player_id, "amount": amount})
+
+
+def pop_discoin_deduction(transaction_id: str) -> tuple[int, int] | None:
+    """Deletes the deduction recorded for the transaction and returns its player id and amount, or None if none is
+    recorded, so only one caller gets it."""
+    deduction = conn()[DISCOIN_DEDUCTIONS].find_one_and_delete({"_id": transaction_id})
+    if deduction is None:
+        return None
+
+    return deduction["player_id"], deduction["amount"]
 
 
 def update_guild_joined(count):

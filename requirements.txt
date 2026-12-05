@@ -1,4 +1,4 @@
-discord.py[speed]<3.0.0
+discord.py[speed]>=2.6.0,<3.0.0
 aiohttp[speedups]
 discoin @ https://github.com/Discoin/discoin.py/archive/1c26531845d038573648e395eeee0181c30d0499.tar.gz
 ollama>=0.5.0,<1.0.0

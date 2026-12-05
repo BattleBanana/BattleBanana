@@ -11,9 +11,11 @@ import aiohttp
 import discord
 import pymongo
 import sentry_sdk
+from discord.ext import commands
 
 import generalconfig as gconf
 from dueutil import (
+    appcommands,
     blacklist,
     dbconn,
     events,
@@ -23,11 +25,11 @@ from dueutil import (
     servercounts,
     util,
 )
+from dueutil.appcommands import sync
 from dueutil.game import emojis, players
 from dueutil.game.configs import dueserverconfig
 from dueutil.game.helpers import imagecache
 from dueutil.permissions import Permission
-from dueutil.tasks.discoin import process_transactions
 from dueutil.tasks.votes import process_votes
 
 sentry_sdk.init(
@@ -61,7 +63,7 @@ This bot is not well structured...
 """
 
 
-class BattleBananaClient(discord.AutoShardedClient):
+class BattleBananaClient(commands.AutoShardedBot):
     """
     BattleBanana client
     """
@@ -77,10 +79,20 @@ class BattleBananaClient(discord.AutoShardedClient):
         intents.guild_messages = True
         intents.message_content = True
 
-        super().__init__(intents=intents, max_messages=None, **details)
+        # The prefix is never used: on_message does not call process_commands.
+        super().__init__(
+            command_prefix=commands.when_mentioned,
+            help_command=None,
+            tree_cls=appcommands.BattleBananaTree,
+            intents=intents,
+            max_messages=None,
+            **details,
+        )
 
     async def setup_hook(self):
-        process_transactions.start()
+        await appcommands.load_cogs(self)
+        await self.__sync_staff_commands()
+
         process_votes.start()
 
         try:
@@ -94,6 +106,20 @@ class BattleBananaClient(discord.AutoShardedClient):
 
         asyncio.ensure_future(self.__check_task_queue(), loop=self.loop)
         asyncio.ensure_future(llm.warmup())
+
+    async def __sync_staff_commands(self):
+        try:
+            await sync.sync_staff_commands_if_changed(self.tree)
+        except discord.HTTPException as sync_error:
+            util.logger.error("Unable to sync the staff commands: %s", sync_error)
+            sentry_sdk.capture_exception(sync_error)
+            asyncio.ensure_future(
+                self.__log_error_when_ready(f"**Unable to sync the staff commands!**\n```{sync_error}```")
+            )
+
+    async def __log_error_when_ready(self, message: str):
+        await self.wait_until_ready()
+        await util.duelogger.error(message)
 
     async def __check_task_queue(self):
         while True:
@@ -221,6 +247,7 @@ class BattleBananaClient(discord.AutoShardedClient):
             return
         elif isinstance(error, util.DueReloadException):
             loader.reload_modules()
+            await appcommands.reload_cogs(self)
             await util.say(error.channel, loader.get_loaded_modules())
             return
         elif isinstance(error, discord.Forbidden):

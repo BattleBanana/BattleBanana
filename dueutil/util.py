@@ -20,6 +20,7 @@ import discord
 import emoji  # The emoji list in this is outdated/not complete.
 from aiohttp_socks import ProxyConnector
 from bson.decimal128 import Decimal128
+from discord.ext import commands
 
 import generalconfig as gconf
 from dueutil import dbconn
@@ -199,8 +200,8 @@ async def tax(amount, bb, source):
     return taxed_amount
 
 
-async def reply(ctx: discord.Message, *args, **kwargs) -> discord.Message:
-    if isinstance(ctx.channel, str):
+async def reply(ctx: discord.Message | commands.Context, *args, **kwargs) -> discord.Message:
+    if isinstance(ctx, discord.Message) and isinstance(ctx.channel, str):
         # Guild/Channel id
         server_id, channel_id = ctx.channel.split("/")
         ctx.channel = get_guild(int(server_id)).get_channel(int(channel_id))

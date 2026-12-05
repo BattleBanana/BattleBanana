@@ -140,6 +140,8 @@ async def weekly(ctx, **details):
             await util.reply(ctx, file=quest_file, embed=embed)
         else:
             util.logger.info("Won't send weekly image - channel blocked.")
+    else:
+        commands.release_cooldown(player, details["cooldown_name"])
 
 
 @commands.command(args_pattern=None)
@@ -333,7 +335,11 @@ async def createaccount(ctx, **details):
     if player:
         return await util.reply(ctx, "You are already registered")
 
-    player = players.Player(ctx.author)
+    try:
+        player = players.create_player(ctx.author)
+    except players.PlayerAlreadyExists:
+        return await util.reply(ctx, "You are already registered")
+
     player.save()
     stats.increment_stat(stats.Stat.NEW_PLAYERS_JOINED)
 
@@ -370,7 +376,7 @@ async def deleteme(ctx, **details):
 
     player = details["author"]
 
-    dbconn.delete_player(player)
+    players.delete_player(player)
 
     await util.reply(ctx, "Your account has been deleted.")
 
