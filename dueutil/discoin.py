@@ -125,10 +125,14 @@ def receipt_url(transaction_id: str) -> str:
     return f"{DISCOIN_SITE}/transactions/{transaction_id}"
 
 
+def receipt_line(transaction_id: str) -> str:
+    return f"Receipt ID: [{transaction_id}]({receipt_url(transaction_id)})"
+
+
 async def log_transaction(transaction: AnyTransaction, name: str, value: str):
     embed = Embed(
         title=TRANSACTION_TITLE,
-        description=f"Receipt ID: [{transaction.id}]({receipt_url(transaction.id)})",
+        description=receipt_line(transaction.id),
         type="rich",
         colour=gconf.DUE_COLOUR,
     )
@@ -170,7 +174,7 @@ async def _refund(transaction: AnyTransaction, deduction: tuple[int, int], word:
 
 def _dm_embed(transaction: AnyTransaction) -> Embed:
     embed = Embed(
-        title=TRANSACTION_TITLE, description=f"Receipt ID: {transaction.id}", type="rich", colour=gconf.DUE_COLOUR
+        title=TRANSACTION_TITLE, description=receipt_line(transaction.id), type="rich", colour=gconf.DUE_COLOUR
     )
     embed.set_footer(text="Keep the receipt in case something goes wrong!")
 
@@ -186,7 +190,6 @@ def _received_embed(transaction: AnyTransaction, source_code: str) -> Embed:
         name=f"Result amount ({CURRENCY_CODE}):",
         value=util.format_number(int(transaction.payout), money=True, full_precision=True),
     )
-    embed.add_field(name="Receipt:", value=receipt_url(transaction.id), inline=False)
 
     return embed
 
