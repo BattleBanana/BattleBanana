@@ -42,6 +42,9 @@ class Discoin(commands.Cog):
     @tasks.loop(seconds=REFRESH_SECONDS)
     async def refresh_discoin(self):
         await self.client.update_currencies()
+        if self.refresh_discoin.current_loop == 0:
+            await self.client.process_pending_transactions()
+
         await self.client.start()
         await self.client.settle_undone_transactions()
 

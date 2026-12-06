@@ -42,7 +42,15 @@ class BattleBananaDiscoin(discoin.Client):
         if event.test:
             return discoin.EventStatus.HANDLED
 
-        transaction = event.transaction
+        return await self._receive(event.transaction)
+
+    async def process_pending_transactions(self):
+        """Receives the exchanges into BBT left pending, such as those sent while the bot was offline."""
+        for transaction in await self.fetch_pending_transactions():
+            if await self._receive(transaction) is discoin.EventStatus.REFUNDED:
+                await self.mark_refunded(transaction.id)
+
+    async def _receive(self, transaction: AnyTransaction) -> discoin.EventStatus:
         source_code = self.codes_by_id[transaction.currency_from_id]
         if source_code == CURRENCY_CODE:
             return discoin.EventStatus.HANDLED
@@ -169,7 +177,7 @@ def _dm_embed(transaction: AnyTransaction) -> Embed:
     return embed
 
 
-def _received_embed(transaction: discoin.FeedTransaction, source_code: str) -> Embed:
+def _received_embed(transaction: AnyTransaction, source_code: str) -> Embed:
     embed = _dm_embed(transaction)
     embed.add_field(
         name=f"Exchange amount ({source_code}):", value="$" + util.format_number_precise(transaction.amount)
@@ -183,7 +191,7 @@ def _received_embed(transaction: discoin.FeedTransaction, source_code: str) -> E
     return embed
 
 
-def _refused_embed(transaction: discoin.FeedTransaction) -> Embed:
+def _refused_embed(transaction: AnyTransaction) -> Embed:
     embed = _dm_embed(transaction)
     embed.add_field(name=":warning: Your Discoin exchange has been reversed", value=REFUSED_EXCHANGE)
 

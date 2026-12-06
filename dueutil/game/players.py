@@ -333,12 +333,18 @@ class Player(BattleBananaObject, SlotPickleMixin):
         if guild is None:
             member = extras.get("member")
         else:
-            member = await guild.fetch_member(self.id)
+            member = await self._fetch_member_or_user(guild)
 
         if member is None:
             return ""
 
         return member.display_avatar.url
+
+    async def _fetch_member_or_user(self, guild: discord.Guild) -> discord.Member | discord.User:
+        try:
+            return await guild.fetch_member(self.id)
+        except discord.NotFound:
+            return await util.fetch_user(self.id)
 
     def get_avg_stat(self):
         return sum((self.attack, self.strg, self.accy)) / 4
