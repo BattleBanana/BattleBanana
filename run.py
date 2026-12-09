@@ -91,6 +91,7 @@ class BattleBananaClient(commands.AutoShardedBot):
 
     async def setup_hook(self):
         await appcommands.load_cogs(self)
+        llm.use_command_tree(self.tree)
         await self.__sync_staff_commands()
 
         process_votes.start()

@@ -17,12 +17,15 @@
   "sentryAuth": "",
   "connectionIP": "",
   "connectionPort": 0,
-  "llmUrl": "http://ollama:11434",
-  "llmModel": "gpt-oss:20b",
-  "llmEmbeddingModel": "embeddinggemma",
-  "llmAutoPull": true,
-  "llmRagUrls": ["https://battlebanana.xyz/howto/"],
-  "llmRagTopK": 5,
+  "llm": {
+    "url": "http://ollama:11434",
+    "model": "qwen3.5:9b",
+    "embeddingModel": "qwen3-embedding:0.6b",
+    "classifierModel": "kev:4b-q4_K_M",
+    "autoPull": true,
+    "ragUrls": ["https://battlebanana.xyz/howto/"],
+    "ragTopK": 5
+  },
   "vpn": {
     "protocol": "",
     "host": "",

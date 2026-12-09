@@ -15,7 +15,7 @@ services:
       - battlebanana-network
 
   ollama:
-    image: ollama/ollama:0.30.6
+    image: ollama/ollama:0.40.21
     container_name: battlebanana-ollama
     restart: unless-stopped
     gpus: all
