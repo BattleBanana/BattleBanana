@@ -132,6 +132,18 @@ class Gamble(commands.Cog):
 
         Game objective: Obtain 21 or the closest to win!
         [Card Values](https://battlebanana.xyz/img/21Values.png)
+
+        Game Rules:
+        - You and the dealer each get two cards
+        - Click "hit" to draw a card or "stand" to stop; an unanswered turn is a stand
+        - Cards 2 to 10 count as shown, Jack, Queen and King count 10, and an Ace counts 11 or 1
+        - Going over 21 is a bust and loses your bet
+        - Once you stand, the dealer draws until their hand reaches 17
+
+        Rewards:
+        - Beat the dealer: you win your bet
+        - Beat the dealer with exactly 21: you win 1.5x your bet
+        - Tie: you keep your bet
         """
 
         ctx = await context(interaction)
@@ -193,6 +205,11 @@ class Gamble(commands.Cog):
         /gamble roulette (bet)
 
         Game objective: Pray to survive.
+
+        Game Rules:
+        - The gun has 6 chambers and one pull decides the game
+        - You survive 1 time in 6 and win 4x your bet: a bet of 1000 wins 4000
+        - Otherwise you die and lose your bet
         """
 
         ctx = await context(interaction)
